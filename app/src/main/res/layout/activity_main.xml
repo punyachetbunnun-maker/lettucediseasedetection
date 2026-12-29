@@ -386,7 +386,7 @@
                                     android:id="@+id/tvCameraThresholdLabel"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Sens: 35%"
+                                    android:text="Sens: 50%"
                                     android:textColor="@color/text_secondary"
                                     android:textSize="11sp" />
 
@@ -395,7 +395,7 @@
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
-                                    android:value="0.35"
+                                    android:value="0.50"
                                     android:valueFrom="0.15"
                                     android:valueTo="0.85"
                                     android:stepSize="0.05"
@@ -465,7 +465,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="3dp"
-                                android:text="Total Mapped: 0 plants\n🟢 Healthy: 0 (0%) | 🔴 Downy: 0 (0%) | 🟠 Powdery: 0 (0%)"
+                                android:text="Total Mapped: 0 plants\n🟢 Healthy: 0 (0%) | 🟠 Powdery: 0 (0%)"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -879,7 +879,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:lineSpacingExtra="2dp"
-                        android:text="Select an image to inspect Powdery Mildew, Downy Mildew, or Healthy Lettuce."
+                        android:text="Select an image to inspect Powdery Mildew or Healthy Lettuce."
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
@@ -907,7 +907,7 @@
                             android:id="@+id/tvThresholdLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Sensitivity: 35%"
+                            android:text="Sensitivity: 50%"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
 
@@ -916,7 +916,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:value="0.35"
+                            android:value="0.50"
                             android:valueFrom="0.15"
                             android:valueTo="0.85"
                             android:stepSize="0.05"

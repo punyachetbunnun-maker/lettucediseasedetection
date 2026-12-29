@@ -11,7 +11,7 @@ data class MappedPlant(
     val id: Long = 0,
     val latitude: Double,
     val longitude: Double,
-    val diseaseType: String, // "healthy", "Downy_mildew", "Powdery_mildew"
+    val diseaseType: String, // "healthy" or "Powdery_mildew" ("Downy_mildew" only in pins saved by older app versions)
     val confidence: Float,
     val timestamp: Long,
     val note: String = "",

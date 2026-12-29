@@ -10,7 +10,6 @@
     
     <!-- Disease detection bounding box & badge colors -->
     <color name="color_healthy">#00E676</color>
-    <color name="color_downy_mildew">#FF3D00</color>
     <color name="color_powdery_mildew">#FFA000</color>
     
     <color name="overlay_bg">#CC121814</color>

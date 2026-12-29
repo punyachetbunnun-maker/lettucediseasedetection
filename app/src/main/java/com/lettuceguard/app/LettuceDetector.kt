@@ -20,17 +20,40 @@ import kotlin.math.min
 class LettuceDetector(
     private val context: Context,
     val currentModel: ModelItem? = null,
-    var confidenceThreshold: Float = 0.35f,
+    var confidenceThreshold: Float = DEFAULT_CONFIDENCE,
     var iouThreshold: Float = 0.45f
 ) {
+
+    companion object {
+        const val DEFAULT_CONFIDENCE = 0.50f
+
+        /**
+         * Only these classes are ever shown to the user. Every other class the model knows
+         * (Downy_mildew in the original model, other_disease in retrained models) is a hidden
+         * "reject" class: the model still recognises it, but the app reports nothing for it.
+         * Keeping it as a class stops the model from forcing a diseased leaf into
+         * "healthy" or "Powdery_mildew".
+         */
+        val REPORTED_LABELS = setOf("Powdery_mildew", "healthy")
+
+        /** A box must contain at least this share of leaf-coloured pixels to count as lettuce. */
+        const val MIN_LEAF_COLOR_RATIO = 0.25f
+
+        /** Boxes smaller than this share of the image are ignored (specks, far-away objects). */
+        const val MIN_BOX_AREA = 0.01f
+    }
 
     private var interpreter: Interpreter? = null
     private var gpuDelegate: GpuDelegate? = null
     var isGpuAccelerated: Boolean = false
         private set
 
-    // Exact classes trained in ultralytics model
+    // Class order trained in the ultralytics model. Index 0 is the hidden reject class:
+    // "Downy_mildew" in the original model, "other_disease" in retrained models
+    // (training/data.yaml keeps the same order so both models plug in the same way).
     val labels = listOf("Downy_mildew", "Powdery_mildew", "healthy")
+
+    private fun isReported(classId: Int): Boolean = labels[classId] in REPORTED_LABELS
 
     private val inputSize = 640
     private var isNCHW = true
@@ -280,14 +303,22 @@ class LettuceDetector(
             }
         }
 
-        // 5. Apply Non-Maximum Suppression (NMS)
+        // 5. Apply class-agnostic Non-Maximum Suppression (NMS).
+        // Hidden-class boxes take part, so a leaf the model sees as another disease
+        // suppresses weaker Powdery/healthy boxes on that same leaf instead of letting them through.
         val nmsResults = applyNMS(candidates, iouThreshold)
 
-        // 6. Map to DetectionResult with specific color coding
-        return nmsResults.map { det ->
+        // 6. Drop hidden classes, tiny boxes, and boxes that are not leaf-coloured (non-lettuce objects)
+        val accepted = nmsResults.filter { det ->
+            isReported(det.classId) &&
+                det.rect.width() * det.rect.height() >= MIN_BOX_AREA &&
+                leafColorRatio(bitmap, det.rect) >= MIN_LEAF_COLOR_RATIO
+        }
+
+        // 7. Map to DetectionResult with specific color coding
+        return accepted.map { det ->
             val label = labels[det.classId]
             val color = when (label.lowercase().replace("_", " ")) {
-                "downy mildew" -> Color.parseColor("#FF3D00") // Red
                 "powdery mildew" -> Color.parseColor("#FFA000") // Amber
                 "healthy" -> Color.parseColor("#00E676") // Green
                 else -> Color.parseColor("#66BB6A")
@@ -314,7 +345,7 @@ class LettuceDetector(
         for (candidate in sorted) {
             var shouldKeep = true
             for (accepted in selected) {
-                if (candidate.classId == accepted.classId && calculateIoU(candidate.rect, accepted.rect) > iouThresh) {
+                if (calculateIoU(candidate.rect, accepted.rect) > iouThresh) {
                     shouldKeep = false
                     break
                 }
@@ -324,6 +355,41 @@ class LettuceDetector(
             }
         }
         return selected
+    }
+
+    /**
+     * Share of sampled pixels inside [normRect] (normalized 0..1) that look like lettuce leaf:
+     * green to yellow-green hues with some saturation. Powdery leaves still pass because the
+     * green leaf shows between the white patches; fences, cars, soil and skin mostly do not.
+     */
+    private fun leafColorRatio(bitmap: Bitmap, normRect: RectF): Float {
+        val left = (normRect.left * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
+        val top = (normRect.top * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
+        val right = (normRect.right * bitmap.width).toInt().coerceIn(left + 1, bitmap.width)
+        val bottom = (normRect.bottom * bitmap.height).toInt().coerceIn(top + 1, bitmap.height)
+
+        // Sample on a grid of at most ~40x40 points to keep this cheap on every camera frame
+        val stepX = max(1, (right - left) / 40)
+        val stepY = max(1, (bottom - top) / 40)
+        val hsv = FloatArray(3)
+        var total = 0
+        var leafLike = 0
+
+        var y = top
+        while (y < bottom) {
+            var x = left
+            while (x < right) {
+                Color.colorToHSV(bitmap.getPixel(x, y), hsv)
+                total++
+                // Hue 50°-170° = yellow-green through green; ignore greys/whites/near-black pixels
+                if (hsv[0] in 50f..170f && hsv[1] >= 0.15f && hsv[2] >= 0.12f) {
+                    leafLike++
+                }
+                x += stepX
+            }
+            y += stepY
+        }
+        return if (total > 0) leafLike.toFloat() / total else 0f
     }
 
     private fun calculateIoU(a: RectF, b: RectF): Float {

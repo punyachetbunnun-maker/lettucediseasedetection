@@ -43,6 +43,11 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        /** Consecutive camera frames that must agree before a result is shown or pinned. */
+        private const val REQUIRED_STABLE_FRAMES = 3
+    }
+
     enum class AppWorkspace {
         NORMAL, TEST
     }
@@ -72,6 +77,12 @@ class MainActivity : AppCompatActivity() {
     private var lastDetectionTimeMs: Long = 0L
     private var lastDetectedAdvice: DiseaseAdvice? = null
     private var lastDetectedConfidence: Float = 0f
+
+    // Live camera only reports a result after the same label shows up in several frames in a row,
+    // so a single-frame misfire on a non-lettuce object is never shown or pinned.
+    // Touched only on the camera analyzer thread.
+    private var stableLabel: String? = null
+    private var stableFrameCount: Int = 0
 
     private val importModelLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -132,9 +143,10 @@ class MainActivity : AppCompatActivity() {
     private fun initDetector(targetModel: ModelItem? = null) {
         val model = targetModel ?: modelManager.getActiveModel()
         binding.progressBar.visibility = View.VISIBLE
+        val threshold = binding.sliderConfidence.value
         lifecycleScope.launch(Dispatchers.Default) {
             try {
-                val newDetector = LettuceDetector(applicationContext, model)
+                val newDetector = LettuceDetector(applicationContext, model, confidenceThreshold = threshold)
                 detector?.close()
                 detector = newDetector
 
@@ -587,14 +599,13 @@ class MainActivity : AppCompatActivity() {
         val plants = plantRepository.getAllPlants()
         val total = plants.size
         val healthyCount = plants.count { it.diseaseType.equals("healthy", ignoreCase = true) }
-        val downyCount = plants.count { it.diseaseType.equals("downy_mildew", ignoreCase = true) }
         val powderyCount = plants.count { it.diseaseType.equals("powdery_mildew", ignoreCase = true) }
 
         binding.tvPinnedStatsBreakdown.text = if (total > 0) {
             String.format(
                 Locale.US,
-                "Total: %d pinned plants (🟢 %d healthy, 🔴 %d downy, 🟠 %d powdery)\nTap any card to inspect photo, GPS, and date/time.",
-                total, healthyCount, downyCount, powderyCount
+                "Total: %d pinned plants (🟢 %d healthy, 🟠 %d powdery)\nTap any card to inspect photo, GPS, and date/time.",
+                total, healthyCount, powderyCount
             )
         } else {
             "Total: 0 pinned plants\nTap any card to inspect photo, GPS, and date/time."
@@ -648,7 +659,7 @@ class MainActivity : AppCompatActivity() {
             cardBinding.tvModelTensorSpecs.text = "Input: ${model.inputShape}  •  Output: ${model.outputShape}"
 
             if (model.isAsset) {
-                cardBinding.tvModelTypeDesc.text = "Built-in System Model • Downy Mildew, Powdery Mildew, Healthy"
+                cardBinding.tvModelTypeDesc.text = "Built-in System Model • Powdery Mildew, Healthy"
                 cardBinding.btnDeleteModel.visibility = View.GONE
             } else {
                 val dateStr = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(model.addedTimestamp))
@@ -755,17 +766,15 @@ class MainActivity : AppCompatActivity() {
         // Calculate disease stats
         val total = plants.size
         val healthyCount = plants.count { it.diseaseType.equals("healthy", ignoreCase = true) }
-        val downyCount = plants.count { it.diseaseType.equals("downy_mildew", ignoreCase = true) }
         val powderyCount = plants.count { it.diseaseType.equals("powdery_mildew", ignoreCase = true) }
 
         val hPct = if (total > 0) (healthyCount * 100) / total else 0
-        val dPct = if (total > 0) (downyCount * 100) / total else 0
         val pPct = if (total > 0) (powderyCount * 100) / total else 0
 
         binding.tvFieldStatsBreakdown.text = String.format(
             Locale.US,
-            "Total Mapped: %d plants\n🟢 Healthy: %d (%d%%) | 🔴 Downy: %d (%d%%) | 🟠 Powdery: %d (%d%%)",
-            total, healthyCount, hPct, downyCount, dPct, powderyCount, pPct
+            "Total Mapped: %d plants\n🟢 Healthy: %d (%d%%) | 🟠 Powdery: %d (%d%%)",
+            total, healthyCount, hPct, powderyCount, pPct
         )
     }
 
@@ -866,8 +875,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun getPrimaryDetection(results: List<DetectionResult>): DetectionResult? {
         if (results.isEmpty()) return null
-        return results.find { it.label.equals("Downy_mildew", ignoreCase = true) }
-            ?: results.find { it.label.equals("Powdery_mildew", ignoreCase = true) }
+        return results.filter { it.label.equals("Powdery_mildew", ignoreCase = true) }.maxByOrNull { it.confidence }
             ?: results.maxByOrNull { it.confidence }
             ?: results.first()
     }
@@ -890,8 +898,8 @@ class MainActivity : AppCompatActivity() {
         val simulated = listOf(
             MappedPlant(latitude = baseLat, longitude = baseLng, diseaseType = "healthy", confidence = 0.95f, timestamp = now, imagePath = samplePhotoPath),
             MappedPlant(latitude = baseLat + 0.000020, longitude = baseLng + 0.000015, diseaseType = "healthy", confidence = 0.92f, timestamp = now + 1000, imagePath = samplePhotoPath),
-            MappedPlant(latitude = baseLat + 0.000040, longitude = baseLng + 0.000030, diseaseType = "Downy_mildew", confidence = 0.88f, timestamp = now + 2000, imagePath = samplePhotoPath),
-            MappedPlant(latitude = baseLat + 0.000060, longitude = baseLng + 0.000045, diseaseType = "Downy_mildew", confidence = 0.91f, timestamp = now + 3000, imagePath = samplePhotoPath),
+            MappedPlant(latitude = baseLat + 0.000040, longitude = baseLng + 0.000030, diseaseType = "Powdery_mildew", confidence = 0.88f, timestamp = now + 2000, imagePath = samplePhotoPath),
+            MappedPlant(latitude = baseLat + 0.000060, longitude = baseLng + 0.000045, diseaseType = "healthy", confidence = 0.91f, timestamp = now + 3000, imagePath = samplePhotoPath),
             MappedPlant(latitude = baseLat + 0.000080, longitude = baseLng + 0.000060, diseaseType = "Powdery_mildew", confidence = 0.84f, timestamp = now + 4000, imagePath = samplePhotoPath),
             MappedPlant(latitude = baseLat + 0.000100, longitude = baseLng + 0.000075, diseaseType = "healthy", confidence = 0.96f, timestamp = now + 5000, imagePath = samplePhotoPath)
         )
@@ -1031,12 +1039,10 @@ class MainActivity : AppCompatActivity() {
         val message = StringBuilder().apply {
             append("🥬 HEALTHY LETTUCE\n")
             append("• Uniform vibrant green foliage without yellowing or powdery spots.\n\n")
-            append("🔴 DOWNY MILDEW (Bremia lactucae)\n")
-            append("• Angular chlorotic yellow patches on leaf tops with white spore growth underneath.\n")
-            append("• Treatment: Copper fungicide spray, improve air circulation, avoid overhead watering.\n\n")
             append("🟠 POWDERY MILDEW (Golovinomyces sp.)\n")
             append("• White powdery talc-like fungal patches across upper leaf surfaces.\n")
-            append("• Treatment: Potassium bicarbonate, sulfur sprays, increase plant spacing.")
+            append("• Treatment: Potassium bicarbonate, sulfur sprays, increase plant spacing.\n\n")
+            append("ℹ️ This app reports only Healthy and Powdery Mildew. Other diseases and non-lettuce objects show no result.")
         }.toString()
 
         MaterialAlertDialogBuilder(this)
@@ -1141,7 +1147,18 @@ class MainActivity : AppCompatActivity() {
         try {
             val bitmap = imageProxyToBitmap(imageProxy)
             latestCameraBitmap = bitmap
-            val results = det.detect(bitmap)
+            val rawResults = det.detect(bitmap)
+            val primaryLabel = getPrimaryDetection(rawResults)?.label
+            if (primaryLabel == null) {
+                stableLabel = null
+                stableFrameCount = 0
+            } else if (primaryLabel == stableLabel) {
+                stableFrameCount++
+            } else {
+                stableLabel = primaryLabel
+                stableFrameCount = 1
+            }
+            val results = if (stableFrameCount >= REQUIRED_STABLE_FRAMES) rawResults else emptyList()
             latestDetections = results
 
             runOnUiThread {

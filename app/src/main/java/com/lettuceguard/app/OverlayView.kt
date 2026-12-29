@@ -82,7 +82,7 @@ class OverlayView @JvmOverloads constructor(
             canvas.drawRoundRect(rectF, 16f, 16f, boxFillPaint)
             canvas.drawRoundRect(rectF, 16f, 16f, boxPaint)
 
-            // Format label text: e.g. "Downy Mildew: 94%"
+            // Format label text: e.g. "Powdery Mildew: 94%"
             val labelText = "${formatLabel(result.label)} ${(result.confidence * 100).toInt()}%"
             val textWidth = textPaint.measureText(labelText)
             val textHeight = 44f
@@ -109,7 +109,6 @@ class OverlayView @JvmOverloads constructor(
 
     private fun formatLabel(rawLabel: String): String {
         return when (rawLabel.lowercase().replace("_", " ").trim()) {
-            "downy mildew" -> "Downy Mildew"
             "powdery mildew" -> "Powdery Mildew"
             "healthy" -> "Healthy Lettuce"
             else -> rawLabel.replace("_", " ").replaceFirstChar { it.uppercase() }
