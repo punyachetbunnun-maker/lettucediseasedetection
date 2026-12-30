@@ -1,6 +1,6 @@
 # Lettuce Guard (LettuceDMai)
 
-Offline Android application for detecting lettuce diseases (**Healthy**, **Downy Mildew**, **Powdery Mildew**) using an on-device YOLOv8 TensorFlow Lite model, complete with live camera scanning, GPS-tracked 3×3m field grid mapping, a pinned plants photo gallery, and custom AI model management.
+Offline Android application that reports lettuce condition as **Healthy** or **Powdery Mildew** using an on-device YOLOv8s TensorFlow Lite model. Other diseases (such as Downy Mildew) are recognised by the model but hidden, and non-lettuce objects are filtered out, so neither produces a result. It also has live camera scanning, GPS-tracked 3×3m field grid mapping, a pinned plants photo gallery, and custom AI model management.
 
 ## Requirements
 
@@ -29,3 +29,4 @@ Offline Android application for detecting lettuce diseases (**Healthy**, **Downy
 - `app/src/main/java/com/lettuceguard/app/` — Kotlin source files (`MainActivity`, `LettuceDetector`, `FieldMapView`, `LocationTracker`, `PlantFieldRepository`, `ModelManager`, etc.)
 - `app/src/main/res/` — Layouts, drawables, colors, and UI resources
 - `app/src/main/assets/` — Bundled `lettuce_disease.tflite` model and sample leaf image
+- `training/` — Colab notebook and dataset script for retraining the YOLOv8s model (see `training/README.md`)

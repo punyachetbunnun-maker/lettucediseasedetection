@@ -9,7 +9,6 @@
     <string name="subtitle_no_image">Pick a photo from your gallery or use the live camera to detect lettuce diseases.</string>
     <string name="status_scanning">Analyzing lettuce leaf...</string>
     <string name="status_healthy">Healthy Lettuce</string>
-    <string name="status_downy_mildew">Downy Mildew</string>
     <string name="status_powdery_mildew">Powdery Mildew</string>
     <string name="label_confidence">Confidence: %1$d%%</string>
     <string name="label_threshold">Sensitivity: %1$d%%</string>

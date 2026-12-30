@@ -465,7 +465,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="3dp"
-                                android:text="Total Mapped: 0 plants\n🟢 Healthy: 0 (0%) | 🔴 Downy: 0 (0%) | 🟠 Powdery: 0 (0%)"
+                                android:text="Total Mapped: 0 plants\n🟢 Healthy: 0 (0%) | 🟠 Powdery: 0 (0%)"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -879,7 +879,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:lineSpacingExtra="2dp"
-                        android:text="Select an image to inspect Powdery Mildew, Downy Mildew, or Healthy Lettuce."
+                        android:text="Select an image to inspect Powdery Mildew or Healthy Lettuce."
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 

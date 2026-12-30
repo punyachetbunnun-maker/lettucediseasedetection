@@ -18,13 +18,6 @@ object DiseaseKnowledgeBase {
         managementTips = "• Continue balanced drip irrigation at the root zone.\n• Avoid overhead leaf wetting to deter fungal spore germination.\n• Monitor ambient humidity and ensure adequate row spacing."
     )
 
-    private val DOWNY_MILDEW = DiseaseAdvice(
-        title = "Downy Mildew (Bremia lactucae)",
-        badgeColor = Color.parseColor("#FF3D00"),
-        description = "Angular chlorotic (yellow) patches delimited by leaf veins on upper leaf surfaces, often accompanied by white fluffy fungal growth on the undersides.",
-        managementTips = "• Immediately remove and safely dispose of severely infected outer leaves.\n• Transition from overhead watering to subsurface or drip irrigation.\n• Spray copper-based organic fungicides or systemic protectants early in the morning.\n• Ensure high greenhouse/field ventilation to keep leaves dry."
-    )
-
     private val POWDERY_MILDEW = DiseaseAdvice(
         title = "Powdery Mildew (Golovinomyces sp.)",
         badgeColor = Color.parseColor("#FFA000"),
@@ -41,7 +34,6 @@ object DiseaseKnowledgeBase {
 
     fun getAdviceForLabel(label: String): DiseaseAdvice {
         return when (label.lowercase().replace("_", " ").trim()) {
-            "downy mildew" -> DOWNY_MILDEW
             "powdery mildew" -> POWDERY_MILDEW
             "healthy" -> HEALTHY
             else -> UNKNOWN
