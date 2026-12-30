@@ -25,7 +25,7 @@ class LettuceDetector(
 ) {
 
     companion object {
-        const val DEFAULT_CONFIDENCE = 0.50f
+        const val DEFAULT_CONFIDENCE = 0.35f
 
         /**
          * Only these classes are ever shown to the user. Every other class the model knows

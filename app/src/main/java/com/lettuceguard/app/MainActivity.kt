@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -44,8 +45,8 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        /** Consecutive camera frames that must agree before a result is shown or pinned. */
-        private const val REQUIRED_STABLE_FRAMES = 3
+        /** Consecutive camera frames that must contain lettuce before a result is shown or pinned. */
+        private const val REQUIRED_STABLE_FRAMES = 2
     }
 
     enum class AppWorkspace {
@@ -78,10 +79,9 @@ class MainActivity : AppCompatActivity() {
     private var lastDetectedAdvice: DiseaseAdvice? = null
     private var lastDetectedConfidence: Float = 0f
 
-    // Live camera only reports a result after the same label shows up in several frames in a row,
+    // Live camera only reports a result after lettuce is found in several frames in a row,
     // so a single-frame misfire on a non-lettuce object is never shown or pinned.
     // Touched only on the camera analyzer thread.
-    private var stableLabel: String? = null
     private var stableFrameCount: Int = 0
 
     private val importModelLauncher = registerForActivityResult(
@@ -1055,9 +1055,21 @@ class MainActivity : AppCompatActivity() {
     private fun processImageUri(uri: Uri) {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val inputStream = contentResolver.openInputStream(uri)
-                val bitmap = BitmapFactory.decodeStream(inputStream)
-                inputStream?.close()
+                val decoded = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                // Phone photos are stored sideways with an EXIF orientation tag; rotate them upright
+                // so the model sees the same orientation as the live camera.
+                val bitmap = decoded?.let { bmp ->
+                    val degrees = contentResolver.openInputStream(uri)?.use { stream ->
+                        when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                            else -> 0f
+                        }
+                    } ?: 0f
+                    if (degrees == 0f) bmp
+                    else Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(degrees) }, true)
+                }
 
                 withContext(Dispatchers.Main) {
                     if (bitmap != null) {
@@ -1148,16 +1160,7 @@ class MainActivity : AppCompatActivity() {
             val bitmap = imageProxyToBitmap(imageProxy)
             latestCameraBitmap = bitmap
             val rawResults = det.detect(bitmap)
-            val primaryLabel = getPrimaryDetection(rawResults)?.label
-            if (primaryLabel == null) {
-                stableLabel = null
-                stableFrameCount = 0
-            } else if (primaryLabel == stableLabel) {
-                stableFrameCount++
-            } else {
-                stableLabel = primaryLabel
-                stableFrameCount = 1
-            }
+            stableFrameCount = if (rawResults.isEmpty()) 0 else stableFrameCount + 1
             val results = if (stableFrameCount >= REQUIRED_STABLE_FRAMES) rawResults else emptyList()
             latestDetections = results
 
